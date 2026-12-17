@@ -16,20 +16,6 @@ window.addEventListener('error', function(e) {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 <style>
-body {
-  font-size: 16px; /* Нормальный базовый размер */
-  line-height: 1.5;
-  font-family: 'Roboto', 'Segoe UI', Arial, sans-serif;
-  background: #f4f6f8;
-  margin: 0;
-  padding: 20px;
-  color: #222;
-}
-
-/* Оставляем заголовкам их естественные размеры */
-h1, h2, h3, h4, h5, h6 {
-  font-size: inherit !important; /* Не переопределять */
-}
   @media print {
   /* Скрываем кнопки при печати */
   .pdf-buttons {
@@ -2186,13 +2172,17 @@ const gaugeTooltipData = {
           const kipNoneCb = document.getElementById('nt_kip_none_' + typeId);
           if (kipNoneCb) kipNoneCb.checked = false;
         } else {
+          // Проверяем, выбран ли тип редуктора
+          const reducerTypeSet = globalReducerType === 'membrane' || globalReducerType === 'piston';
+          
           // Показываем галочку "Манометр в редукторе"
           if (kipInsideCheckbox && kipInsideCheckbox.parentElement) {
             kipInsideCheckbox.parentElement.style.display = 'flex';
-            kipInsideCheckbox.disabled = false;
+            // Активируем только если выбран тип редуктора
+            kipInsideCheckbox.disabled = !reducerTypeSet;
           }
           if (kipBeforeCheckbox) {
-            kipBeforeCheckbox.disabled = false;
+            kipBeforeCheckbox.disabled = !reducerTypeSet;
           }
         }
 
@@ -3326,6 +3316,16 @@ const gaugeTooltipData = {
       updateReducerNote(id);
       updateKipNote(id);
       updateGaugeTooltips(id);
+      
+      // Обновляем состояние галочек КИП
+      const data = nodeTypesData[id];
+      if (data && data.reducer !== 'none') {
+        const kipInsideCheckbox = document.getElementById('nt_kip_inside_' + id);
+        const kipBeforeCheckbox = document.getElementById('nt_kip_before_' + id);
+        
+        if (kipInsideCheckbox) kipInsideCheckbox.disabled = false;
+        if (kipBeforeCheckbox) kipBeforeCheckbox.disabled = false;
+      }
     });
     saveStateToUrl();
   };

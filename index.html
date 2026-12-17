@@ -1,3 +1,8 @@
+<script>
+  // Глобальные переменные для редуктора (объявлены здесь, чтобы быть доступными везде)
+  var globalReducerType = '';
+  var currentReducerModalType = null;
+</script>
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -2025,9 +2030,9 @@ const gaugeTooltipData = {
         }
       }
       
-      if (kipInsideLabel) {
-        kipInsideLabel.style.opacity = (reducerVal === 'none') ? '0.5' : '1'; 
-      }
+if (kipInsideLabel) {
+  kipInsideLabel.style.opacity = '1'; 
+}
     }
 
     const kipNoneCheckbox = document.getElementById('nt_kip_none_' + typeId);
@@ -2171,18 +2176,16 @@ const gaugeTooltipData = {
           // Сбрасываем "Без манометра"
           const kipNoneCb = document.getElementById('nt_kip_none_' + typeId);
           if (kipNoneCb) kipNoneCb.checked = false;
-        } else {
-          // Проверяем, выбран ли тип редуктора
-          const reducerTypeSet = globalReducerType === 'membrane' || globalReducerType === 'piston';
-          
+        } else {        
           // Показываем галочку "Манометр в редукторе"
           if (kipInsideCheckbox && kipInsideCheckbox.parentElement) {
             kipInsideCheckbox.parentElement.style.display = 'flex';
-            // Активируем только если выбран тип редуктора
-            kipInsideCheckbox.disabled = !reducerTypeSet;
+            kipInsideCheckbox.disabled = false;
           }
+          
+          // Активируем галочку "Манометр до редуктора"
           if (kipBeforeCheckbox) {
-            kipBeforeCheckbox.disabled = !reducerTypeSet;
+            kipBeforeCheckbox.disabled = false;
           }
         }
 
@@ -3283,56 +3286,81 @@ const gaugeTooltipData = {
   if (vErr) vErr.style.display = 'none';
   const hint = document.getElementById('requiredHint');
   if (hint) hint.style.display = 'block';
-  
-  // === ТИП РЕДУКТОРА (глобальный) + РАСПОЛОЖЕНИЕ (локальное для каждого узла) ===
-  let globalReducerType = '';
-  let currentReducerModalType = null;
 
+  // === МОДАЛКА РЕДУКТОРА (ЧИСТЫЙ КОД БЕЗ ДУБЛЕЙ) ===
   window.openReducerTypeModal = function(typeId) {
     currentReducerModalType = typeId;
-    const modal = document.getElementById('reducerTypeModal'); if (!modal) return;
-    if (globalReducerType) { const el = document.querySelector(`input[name="global_reducer_type"][value="${globalReducerType}"]`); if (el) el.checked = true; }
+    const modal = document.getElementById('reducerTypeModal'); 
+    if (!modal) return;
+    
+    if (globalReducerType) { 
+      const el = document.querySelector(`input[name="global_reducer_type"][value="${globalReducerType}"]`); 
+      if (el) el.checked = true; 
+    }
+    
     const data = nodeTypesData[typeId];
     const currentLoc = (data && (data.reducer === 'inlet' || data.reducer === 'outlet')) ? data.reducer : 'inlet';
-    const locEl = document.querySelector(`input[name="global_reducer_loc"][value="${currentLoc}"]`); if (locEl) locEl.checked = true;
+    const locEl = document.querySelector(`input[name="global_reducer_loc"][value="${currentLoc}"]`); 
+    if (locEl) locEl.checked = true;
+    
     modal.style.display = 'flex';
   };
-  window.closeReducerTypeModal = function() { const m = document.getElementById('reducerTypeModal'); if (m) m.style.display = 'none'; currentReducerModalType = null; };
+
   window.applyReducerType = function() {
     const sel = document.querySelector('input[name="global_reducer_type"]:checked');
     if (!sel) { alert('Выберите тип редуктора'); return; }
+    
     globalReducerType = sel.value;
+    
+    // Активируем галочки КИП для текущего узла
+    if (currentReducerModalType) {
+      const kipInsideCheckbox = document.getElementById('nt_kip_inside_' + currentReducerModalType);
+      const kipBeforeCheckbox = document.getElementById('nt_kip_before_' + currentReducerModalType);
+      
+      if (kipInsideCheckbox) kipInsideCheckbox.disabled = false;
+      if (kipBeforeCheckbox) kipBeforeCheckbox.disabled = false;
+    }
+    
     const locSel = document.querySelector('input[name="global_reducer_loc"]:checked');
     const newLoc = locSel ? locSel.value : 'inlet';
-    // Применяем расположение только к текущему узлу
+    
     if (currentReducerModalType && nodeTypesData[currentReducerModalType]) {
       nodeTypesData[currentReducerModalType].reducer = newLoc;
     }
+    
     updateReducerTypeTriggers();
-    closeReducerTypeModal();
+    
+    // Закрываем модалку
+    const modal = document.getElementById('reducerTypeModal');
+    if (modal) modal.style.display = 'none';
+    currentReducerModalType = null;
+    
+    // Обновляем все узлы
     Object.keys(nodeTypesData).forEach(tid => {
       const id = parseInt(tid);
       updateMarketing(id);
       updateReducerNote(id);
       updateKipNote(id);
       updateGaugeTooltips(id);
-      
-      // Обновляем состояние галочек КИП
-      const data = nodeTypesData[id];
-      if (data && data.reducer !== 'none') {
-        const kipInsideCheckbox = document.getElementById('nt_kip_inside_' + id);
-        const kipBeforeCheckbox = document.getElementById('nt_kip_before_' + id);
-        
-        if (kipInsideCheckbox) kipInsideCheckbox.disabled = false;
-        if (kipBeforeCheckbox) kipBeforeCheckbox.disabled = false;
-      }
     });
+    
     saveStateToUrl();
   };
+
+  window.closeReducerTypeModal = function() { 
+    const m = document.getElementById('reducerTypeModal'); 
+    if (m) m.style.display = 'none'; 
+    currentReducerModalType = null; 
+  };
+
   function updateReducerTypeTriggers() {
     const tLabel = globalReducerType === 'membrane' ? 'мембранный' : (globalReducerType === 'piston' ? 'поршневой' : '— не выбран —');
-    document.querySelectorAll('.node-type-block').forEach(b => { const v = b.querySelector('[id^="reducerTypeValue_"]'); if (v) v.textContent = tLabel; });
+    document.querySelectorAll('.node-type-block').forEach(b => { 
+      const v = b.querySelector('[id^="reducerTypeValue_"]'); 
+      if (v) v.textContent = tLabel; 
+    });
   }
+  // ======================================
 
   // Старт
   loadStateFromUrl();
@@ -3417,7 +3445,6 @@ if (sidebarOpenBtn) {
     ⬇ Скачать архив с чертежами
   </button>
 </div>
-
 <script>
 // === 1. ФУНКЦИЯ ТОЛЬКО ДЛЯ QR-КОДА (REVIT, папка "Водоснабжение") ===
 window.downloadRevitLibrary = async function() {
@@ -3560,25 +3587,6 @@ window.downloadRevitLibrary = async function() {
 
 <!-- Скрипт для сворачивания окна + назначения обработчиков плавающих кнопок -->
 <script>
-  // === СВОРАЧИВАНИЕ ПЛАВАЮЩЕГО ОКНА ===
-  const toggleBtn = document.getElementById('toggleFloatingActions');
-  const floatContent = document.getElementById('floatingActionsContent');
-  const floatHeader = document.getElementById('floatingActionsHeader');
-
-  if (toggleBtn && floatContent && floatHeader) {
-    function toggleFloat() {
-      if (floatContent.style.display === 'none') {
-        floatContent.style.display = 'flex';
-        toggleBtn.style.transform = 'rotate(0deg)';
-      } else {
-        floatContent.style.display = 'none';
-        toggleBtn.style.transform = 'rotate(-90deg)';
-      }
-    }
-    toggleBtn.addEventListener('click', function(e) { e.stopPropagation(); toggleFloat(); });
-    floatHeader.addEventListener('click', toggleFloat);
-  }
-
   // === НАЗНАЧЕНИЕ ОБРАБОТЧИКОВ ПЛАВАЮЩИМ КНОПКАМ ===
   // Находим кнопки в плавающем окне
   const floatSaveBtn = document.getElementById('floatBtnSave');

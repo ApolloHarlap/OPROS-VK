@@ -1429,7 +1429,12 @@ window.addEventListener('error', function(e) {
       width: 100% !important;
     }
     
-    .section-box, table, tr { page-break-inside: avoid !important; }
+    .section-box, tr { page-break-inside: avoid !important; }
+    /* В предпросмотре таблица узлов переносится по страницам построчно, иначе целиком уезжает вниз */
+    body.printing-pdf #pdfContent .section-box { page-break-inside: auto !important; }
+    body.printing-pdf #pdfContent .data-row { page-break-inside: avoid !important; }
+    .nodes-table tr { page-break-inside: avoid !important; }
+    #pdfContent h2 { page-break-after: avoid !important; }
     
     * {
       -webkit-print-color-adjust: exact !important;
@@ -1446,16 +1451,18 @@ window.addEventListener('error', function(e) {
     #pdfContent .section-box { padding: 10px 15px !important; margin-bottom: 10px !important; }
     #pdfContent .data-row { margin-bottom: 4px !important; font-size: 10pt !important; }
     #pdfContent .data-label { width: 200px !important; }
+    #pdfContent .footer { margin-top: 12px !important; padding-top: 10px !important; }
     
     #pdfOverlay, #pdfContent {
       page-break-after: auto !important;
       page-break-before: auto !important;
       page-break-inside: auto !important;
     }
-    .section-box, .nodes-table { page-break-inside: avoid !important; }
+    .section-box { page-break-inside: avoid !important; }
     #pdfOverlay { background: white !important; position: static !important; overflow: visible !important; }
     #pdfContent { box-shadow: none !important; margin: 0 !important; max-width: 100% !important; }
-    body { margin: 0 !important; padding: 0 !important; }
+    /* без белого фона серый background body заливает вторую страницу */
+    body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
     
     #reducerTypeModal { display: none !important; }
   }
@@ -2620,6 +2627,7 @@ const gaugeTooltipData = {
     document.querySelectorAll('input[required], select[required]').forEach(inp => {
       // Поля внутри узлов проверяются ниже отдельными, более понятными сообщениями
       if (inp.closest('.node-type-block')) return;
+      if (inp.id === 'city') return; // о городе уже есть отдельное сообщение выше
       if (!inp.value.trim()) {
         const label = (inp.previousElementSibling?.textContent || inp.name).replace(/\*/g, '').trim();
         errors.push('Не заполнено: ' + label);
@@ -2868,7 +2876,8 @@ const gaugeTooltipData = {
       const parts = fullString.split('|');
       const execPdf = document.querySelector('input[name="execution"]:checked')?.value || 'module';
       const nodeNamePdf = execPdf === 'cabinet' ? 'Этажный шкаф HitermBOX' : (execPdf === 'frame' ? 'Этажный модуль со встр.рамой HitermBOX' : 'Этажный модуль HitermBOX');
-      const title = nodeNamePdf + ' — ' + (parts[0] || 'ГВС+ХВС');
+      const modeLabel = (parts[0] || 'ГВС+ХВС').replace(/\s*\(([^()]*)\)\s*$/, ', $1');
+      const title = nodeNamePdf + ' — ' + modeLabel;
       const marking = parts[1] || fullString;
 
       // === НОВАЯ ЛОГИКА ТАБЛИЦЫ УЗЛОВ ===
@@ -2963,7 +2972,8 @@ const gaugeTooltipData = {
     if (execNow === 'cabinet') nodeName = 'Этажный шкаф HitermBOX';
     else if (execNow === 'frame') nodeName = 'Этажный модуль со встр.рамой HitermBOX';
 
-    parts.push(`${nodeName} (${modeText}) на ${aptCount} ${pluralRu(aptCount, ['отвод', 'отвода', 'отводов'])}`);
+    const modeLabel = modeText.replace(/\s*\(([^()]*)\)\s*$/, ', $1');
+    parts.push(`${nodeName} (${modeLabel}) на ${aptCount} ${pluralRu(aptCount, ['отвод', 'отвода', 'отводов'])}`);
     
     // === НАПРАВЛЕНИЕ ОТВОДОВ ===
     const outletDirection = getOutletDir();
@@ -3476,6 +3486,9 @@ const gaugeTooltipData = {
     document.querySelectorAll('.node-type-block').forEach(b => { const v = b.querySelector('[id^="reducerTypeValue_"]'); if (v) v.textContent = tLabel; });
   }
 
+  // Пользователь сам трогал галочку дренажа — авто-правило её больше не перетирает
+  let drainManuallySet = false;
+
   // Старт
   loadStateFromUrl();
   if (nodeTypeCounter === 0) addNodeType();
@@ -3484,6 +3497,7 @@ const gaugeTooltipData = {
 
   // === Автодренаж: отводы вверх → ставим галку «Добавить дренажный кран» ===
   function syncDrainWithDirection() {
+    if (drainManuallySet) return;
     const dir = document.querySelector('input[name="outlet_direction"]:checked')?.value;
     const drainCb = document.querySelector('input[name="has_drain"]');
     if (!drainCb) return;
@@ -3497,6 +3511,7 @@ const gaugeTooltipData = {
   // === Дренаж + направление отводов: перерисовываем схемы и маркировку всех узлов ===
   document.addEventListener('change', function(e) {
     const n = e.target && e.target.name;
+    if (n === 'has_drain') drainManuallySet = true;
     if (n === 'outlet_direction') syncDrainWithDirection();
     if (n === 'has_drain' || n === 'outlet_direction') {
       Object.keys(nodeTypesData).forEach(tid => {

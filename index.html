@@ -2460,6 +2460,7 @@ const gaugeTooltipData = {
     const wmVal = document.querySelector('input[name="water_meter"]:checked')?.value || 'none';
     const wmType = document.querySelector('input[name="water_meter_type"]:checked')?.value || 'standard';
     const insLen = document.querySelector('input[name="insert_length"]:checked')?.value || '110';
+    // «ВС» — кириллицей намеренно: это аббревиатура «водосчётчик» в артикуле, не латинские BC
     let meterText = wmVal === 'insert' ? '.SP' : wmVal === 'meter' ? (wmType === 'impulse' ? '.ВС-i' : '.ВС') : ' без ВС';
     if ((wmVal === 'insert' || wmVal === 'meter') && insLen === '80') meterText += '.80';
     const kipSuffix = (data.kipBefore && !data.noGauge) ? '+M' : '';

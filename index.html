@@ -5,10 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
 window.addEventListener('error', function(e) {
-  var d = document.createElement('div');
-  d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#c0392b;color:#fff;padding:12px;z-index:99999;font:13px monospace;white-space:pre-wrap;';
+  var host = document.body || document.documentElement;
+  if (!host) return;
+  var d = document.getElementById('jsErrorBanner');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'jsErrorBanner';
+    d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#c0392b;color:#fff;padding:12px;z-index:99999;font:13px monospace;white-space:pre-wrap;cursor:pointer;';
+    d.title = 'Нажмите, чтобы скрыть';
+    d.addEventListener('click', function() { d.remove(); });
+    host.appendChild(d);
+  }
   d.textContent = '❌ ОШИБКА: ' + e.message + '\nСтрока: ' + e.lineno + ' | Файл: ' + e.filename;
-  document.body.appendChild(d);
 });
 </script>
 <title>Опросный лист HitermBOX ВОДОСНАБЖЕНИЕ</title>
@@ -163,7 +171,7 @@ window.addEventListener('error', function(e) {
   
   /* ===== КНОПКА EXCEL С ПУЛЬСАЦИЕЙ ===== */
   .btn-excel {
-    animation: pulseExcel 2.5s infinite ease-in-out;
+    animation: pulseExcel 2.5s ease-in-out 4;
   }
   @keyframes pulseExcel {
     0%, 100% { transform: scale(1); box-shadow: 0 4px 12px rgba(33, 115, 70, 0.3); }
@@ -370,19 +378,6 @@ window.addEventListener('error', function(e) {
     transition: all 0.2s;
   }
   .btn-mini:hover { background: #0D47A1; }
-  
-  /* ===== ОШИБКИ ===== */
-  .error-summary {
-    background: #BBDEFB;
-    border: 1px solid #1565C0;
-    color: #0D47A1;
-    padding: 12px 16px;
-    border-radius: 4px;
-    margin-bottom: 15px;
-    display: none;
-    font-size: 14px;
-  }
-  .error-summary.visible { display: block; }
   
   .section-note {
     font-size: 12px;
@@ -1405,9 +1400,16 @@ window.addEventListener('error', function(e) {
   @media print {
     .pdf-buttons { display: none !important; }
     
-    body > *:not(#pdfOverlay) { display: none !important; }
-    
-    #pdfOverlay {
+    /* Печатаем либо бланк PDF (предпросмотр открыт), либо обычную форму (Ctrl+P). */
+    body.printing-pdf > *:not(#pdfOverlay) { display: none !important; }
+    body:not(.printing-pdf) #pdfOverlay { display: none !important; }
+    body:not(.printing-pdf) .actions,
+    body:not(.printing-pdf) #floatingActions,
+    body:not(.printing-pdf) .tooltip-text,
+    body:not(.printing-pdf) .marketing-tooltip,
+    body:not(.printing-pdf) .gauge-tooltip-content { display: none !important; }
+
+    body.printing-pdf #pdfOverlay {
       display: block !important;
       position: static !important;
       width: 100% !important;
@@ -1479,8 +1481,6 @@ window.addEventListener('error', function(e) {
 <body>
 <div class="container">
   <h1>📋 Опросный лист для подбора узла регулирования HitermBOX ВОДОСНАБЖЕНИЕ v.1</h1>
-
-  <div id="errorSummary" class="error-summary"></div>
 
   <div style="position: sticky; top: 0; background: #fff; padding: 8px 15px; border-bottom: 1px solid #eee; z-index: 10; display: flex; justify-content: flex-end; align-items: flex-start; gap: 20px; flex-wrap: wrap;">
     <div id="validationErrors" style="display: none; width: 100%; max-width: 500px; margin-top: 10px; padding: 10px 15px; background: #BBDEFB; border: 1px solid #1565C0; border-radius: 4px; font-size: 12px; color: #1565C0; line-height: 1.6;">
@@ -2419,7 +2419,7 @@ const gaugeTooltipData = {
     const outletCount = data.apartments || 6;
 
     const exec = document.querySelector('input[name="execution"]:checked')?.value || 'module';
-    const bracket = document.querySelector('input[name="bracket"]').checked;
+    const bracket = (document.querySelector('input[name="bracket"]')?.checked || false);
     
     let execCode = '';
     if (exec === 'cabinet') {
@@ -2448,7 +2448,7 @@ const gaugeTooltipData = {
       reducerStr = `${pCode}${outletDn}x${outletCount}` + (data.kipInside ? '+M' : '');
     }
     
-    const hasDrain = document.querySelector('input[name="has_drain"]').checked;
+    const hasDrain = (document.querySelector('input[name="has_drain"]')?.checked || false);
     const drainCode = hasDrain ? '.1' : '';
     
     const checkValve = document.querySelector('input[name="check_valve"]:checked')?.value || 'built-in';
@@ -2495,7 +2495,7 @@ const gaugeTooltipData = {
       rows.push({ part: getConnCodeShort(data.connection), desc: getConnDesc(data.connection) });
     }
     const exec = document.querySelector('input[name="execution"]:checked')?.value || 'module';
-    const bracket = document.querySelector('input[name="bracket"]').checked;
+    const bracket = (document.querySelector('input[name="bracket"]')?.checked || false);
     let execCode = '';
     let execDesc = '';
     if (exec === 'cabinet') { execCode = bracket ? 'BK' : 'B'; execDesc = bracket ? 'Шкаф с кронштейном' : 'Шкаф без задней стенки'; }
@@ -2522,7 +2522,7 @@ const gaugeTooltipData = {
       rows.push({ part: pCode + data.outletDn + 'x' + data.apartments + insideM, desc: desc });
     }
     if (data.outletDn && data.outletDn !== 15) rows.push({ part: data.outletDn, desc: 'DN отводов (нестандартный)' });
-    const hasDrain = document.querySelector('input[name="has_drain"]').checked;
+    const hasDrain = (document.querySelector('input[name="has_drain"]')?.checked || false);
     if (hasDrain) rows.push({ part: '1', desc: 'Дренаж' });
         const checkValveTip = document.querySelector('input[name="check_valve"]:checked')?.value || 'built-in';
     if (checkValveTip === 'brass') {
@@ -2593,10 +2593,6 @@ const gaugeTooltipData = {
 
     updateConnectionImage(typeId);
   }
-  // === Функции из тепловой версии. В водоснабжении соответствующих полей нет,
-  // поэтому они пустые — чтобы вызовы ниже не роняли скрипт. ===
-  function updateValveSelection() {}
-  function updateDispatchVisibility() {}
   
     function addNodeType() {
     nodeTypeCounter++;
@@ -2621,6 +2617,8 @@ const gaugeTooltipData = {
     const emailEl = document.getElementById('email');
     if (emailEl.value && !emailEl.checkValidity()) errors.push('E-mail выглядит некорректно');
     document.querySelectorAll('input[required], select[required]').forEach(inp => {
+      // Поля внутри узлов проверяются ниже отдельными, более понятными сообщениями
+      if (inp.closest('.node-type-block')) return;
       if (!inp.value.trim()) {
         const label = (inp.previousElementSibling?.textContent || inp.name).replace(/\*/g, '').trim();
         errors.push('Не заполнено: ' + label);
@@ -2740,11 +2738,11 @@ const gaugeTooltipData = {
     const formData = {
       city: document.getElementById('city').value, object: document.getElementById('object').value, contact: document.getElementById('contact').value,
       email: document.getElementById('email').value, phone: document.getElementById('phone').value,
-      execution: document.querySelector('input[name="execution"]:checked')?.value, bracket: document.querySelector('input[name="bracket"]').checked,
+      execution: document.querySelector('input[name="execution"]:checked')?.value, bracket: (document.querySelector('input[name="bracket"]')?.checked || false),
       water_meter: document.querySelector('input[name="water_meter"]:checked')?.value, water_meter_type: document.querySelector('input[name="water_meter_type"]:checked')?.value,
       insert_length: document.querySelector('input[name="insert_length"]:checked')?.value,
       outlet_direction: document.querySelector('input[name="outlet_direction"]:checked')?.value,
-      has_drain: document.querySelector('input[name="has_drain"]').checked, check_valve: document.querySelector('input[name="check_valve"]:checked')?.value,
+      has_drain: (document.querySelector('input[name="has_drain"]')?.checked || false), check_valve: document.querySelector('input[name="check_valve"]:checked')?.value,
       reducerType: globalReducerType,
       consent: document.getElementById('consentCheckbox').checked,  
       nodeTypes: nodeTypesData, nodeTypeCounter: nodeTypeCounter, savedAt: new Date().toISOString()
@@ -2773,9 +2771,9 @@ const gaugeTooltipData = {
         setChecked('water_meter_type', formData.water_meter_type);
         setChecked('insert_length', formData.insert_length);
         setChecked('outlet_direction', formData.outlet_direction); setChecked('check_valve', formData.check_valve);
-        if (formData.bracket) document.querySelector('input[name="bracket"]').checked = true;
-        if (formData.has_drain) document.querySelector('input[name="has_drain"]').checked = true;
-        if (formData.consent) document.getElementById('consentCheckbox').checked = true;  
+        document.querySelector('input[name="bracket"]').checked = !!formData.bracket;
+        document.querySelector('input[name="has_drain"]').checked = !!formData.has_drain;
+        document.getElementById('consentCheckbox').checked = !!formData.consent;  
         globalReducerType = formData.reducerType || '';
         
         document.getElementById('nodeTypesContainer').innerHTML = '';
@@ -2808,7 +2806,6 @@ const gaugeTooltipData = {
   function showPdfPreview() {
     if (!validate()) return;
     
-    console.log('🔍 PDF генерация запущена');
     
     const cityValue = document.getElementById('city').value;
     const cityName = cityValue && CITY_DATA[cityValue] ? CITY_DATA[cityValue].name : '—';
@@ -2830,7 +2827,7 @@ const gaugeTooltipData = {
       frame: 'Встраиваемая рамка' 
     }));
     
-    set('pdf_bracket', document.querySelector('input[name="bracket"]').checked ? 'Да, добавить' : 'Нет');
+    set('pdf_bracket', (document.querySelector('input[name="bracket"]')?.checked || false) ? 'Да, добавить' : 'Нет');
     
     const drainChecked = document.querySelector('input[name="has_drain"]');
     set('pdf_drain', drainChecked && drainChecked.checked ? 'Да, добавить дренажный кран' : 'Нет');
@@ -2870,7 +2867,7 @@ const gaugeTooltipData = {
       const parts = fullString.split('|');
       const execPdf = document.querySelector('input[name="execution"]:checked')?.value || 'module';
       const nodeNamePdf = execPdf === 'cabinet' ? 'Этажный шкаф HitermBOX' : (execPdf === 'frame' ? 'Этажный модуль со встр.рамой HitermBOX' : 'Этажный модуль HitermBOX');
-      const title = nodeNamePdf + ' (' + (parts[0] || 'ГВС+ХВС') + ')';
+      const title = nodeNamePdf + ' — ' + (parts[0] || 'ГВС+ХВС');
       const marking = parts[1] || fullString;
 
       // === НОВАЯ ЛОГИКА ТАБЛИЦЫ УЗЛОВ ===
@@ -2917,7 +2914,7 @@ const gaugeTooltipData = {
       // ================================================ 
       
       paramsHtml += `<div class="param-line"><strong>Учёт:</strong> ${wmText}</div>`;
-      if (data.notes) paramsHtml += `<div class="param-line" style="color:#555;"><em>Прим.: ${data.notes}</em></div>`;
+      if (data.notes) paramsHtml += `<div class="param-line" style="color:#555;"><em>Прим.: ${escHtml(data.notes)}</em></div>`;
       
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -2935,6 +2932,7 @@ const gaugeTooltipData = {
     const overlay = document.getElementById('pdfOverlay');
     overlay.style.display = 'block';
     overlay.classList.add('visible');
+    document.body.classList.add('printing-pdf');
     overlay.scrollTop = 0;
     document.body.style.overflow = 'hidden';
   }
@@ -2943,6 +2941,7 @@ const gaugeTooltipData = {
     const overlay = document.getElementById('pdfOverlay');
     overlay.classList.remove('visible');
     overlay.style.display = 'none';
+    document.body.classList.remove('printing-pdf');
     document.body.style.overflow = '';
   }
 
@@ -2980,7 +2979,7 @@ const gaugeTooltipData = {
     }
     
     const execution = document.querySelector('input[name="execution"]:checked')?.value || 'module';
-    const hasBracket = document.querySelector('input[name="bracket"]').checked;
+    const hasBracket = (document.querySelector('input[name="bracket"]')?.checked || false);
     const execMap = { module: hasBracket ? 'модуль с кронштейном' : 'модуль', cabinet: hasBracket ? 'шкаф без задней стенки с кронштейном' : 'шкаф без задней стенки', frame: hasBracket ? 'встраиваемая рамка с кронштейном' : 'встраиваемая рамка' };
     if (execMap[execution]) parts.push(execMap[execution]);
     
@@ -3035,7 +3034,7 @@ const gaugeTooltipData = {
       parts.push((data.outletDn && data.outletDn !== 15) ? 'латунный обратный клапан DN' + data.outletDn : 'латунный обратный клапан');
     }
     
-    const hasDrain = document.querySelector('input[name="has_drain"]').checked;
+    const hasDrain = (document.querySelector('input[name="has_drain"]')?.checked || false);
     if (hasDrain) parts.push('дренаж');
     
     const wmVal = document.querySelector('input[name="water_meter"]:checked')?.value || 'none';
@@ -3113,8 +3112,8 @@ const gaugeTooltipData = {
     ws1.mergeCells('A11:B11'); r11.height = 30; applyStyle(r11.getCell(1), 'section');
 
     addRow1('Исполнение:', getTextValue('execution', {module: 'Модуль (сантехнические хомуты)', cabinet: 'Шкаф приставной без задней стенки', frame: 'Встраиваемая рамка'}));
-    addRow1('Кронштейн L-образный:', document.querySelector('input[name="bracket"]').checked ? 'Да, добавить' : 'Нет');
-    addRow1('Дренаж:', document.querySelector('input[name="has_drain"]').checked ? 'Да, добавить дренажный кран' : 'Нет');
+    addRow1('Кронштейн L-образный:', (document.querySelector('input[name="bracket"]')?.checked || false) ? 'Да, добавить' : 'Нет');
+    addRow1('Дренаж:', (document.querySelector('input[name="has_drain"]')?.checked || false) ? 'Да, добавить дренажный кран' : 'Нет');
     addRow1('Обратный клапан:', getTextValue('check_valve', { 'built-in': 'Встраиваемый', 'brass': 'Латунный' }));
     
     // === НАПРАВЛЕНИЕ ОТВОДОВ (ДОБАВЛЯЕМ НА ПЕРВЫЙ ЛИСТ) ===
@@ -3193,15 +3192,30 @@ const gaugeTooltipData = {
     }
   }
 
-  // === БЕЗОПАСНОЕ СОХРАНЕНИЕ В URL (БЕЗ ОШИБОК) ===
+  // === Черновик персональных данных: только sessionStorage, в URL не попадает ===
+  const DRAFT_KEY = 'hitermbox_water_draft';
+  const DRAFT_FIELDS = ['object', 'contact', 'email', 'phone'];
+  function savePersonalDraft() {
+    try {
+      const draft = {};
+      DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); draft[id] = el ? el.value : ''; });
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (e) { /* приватный режим / file:// — молча пропускаем */ }
+  }
+  function loadPersonalDraft() {
+    try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null') || null; }
+    catch (e) { return null; }
+  }
+  function clearPersonalDraft() {
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+
+  // === СОХРАНЕНИЕ СОСТОЯНИЯ В URL (только технические параметры) ===
   function saveStateToUrl() {
     try {
+      savePersonalDraft();
       const formData = {
         city: document.getElementById('city')?.value || '',
-        object: document.getElementById('object')?.value || '',
-        contact: document.getElementById('contact')?.value || '',
-        email: document.getElementById('email')?.value || '',
-        phone: document.getElementById('phone')?.value || '',
         execution: document.querySelector('input[name="execution"]:checked')?.value,
         bracket: document.querySelector('input[name="bracket"]')?.checked,
         water_meter: document.querySelector('input[name="water_meter"]:checked')?.value,
@@ -3227,18 +3241,24 @@ const gaugeTooltipData = {
 
   function loadStateFromUrl() {
     const hash = window.location.hash;
+    // Черновик ПДн текущей сессии восстанавливаем всегда — он не зависит от ссылки
+    const draft = loadPersonalDraft();
+    if (draft) DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (el && draft[id]) el.value = draft[id]; });
     if (!hash || hash.length < 5) return;
     try {
       const formData = JSON.parse(decodeURIComponent(escape(atob(hash.substring(1)))));
       const setVal = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
-      setVal('city', formData.city); setVal('object', formData.object); setVal('contact', formData.contact); setVal('email', formData.email); setVal('phone', formData.phone);
+      setVal('city', formData.city);
+      // Совместимость со старыми ссылками: ПДн из них читаем, но черновик сессии приоритетнее
+      setVal('object', formData.object); setVal('contact', formData.contact); setVal('email', formData.email); setVal('phone', formData.phone);
+      if (draft) DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (el && draft[id]) el.value = draft[id]; });
       const setChecked = (name, val) => { if (val) { const el = document.querySelector(`input[name="${name}"][value="${val}"]`); if (el) el.checked = true; } };
       setChecked('execution', formData.execution); setChecked('water_meter', formData.water_meter);
       setChecked('water_meter_type', formData.water_meter_type);
       setChecked('insert_length', formData.insert_length);
       setChecked('outlet_direction', formData.outlet_direction); setChecked('check_valve', formData.check_valve);
-      if (formData.bracket) document.querySelector('input[name="bracket"]').checked = true;
-      if (formData.has_drain) document.querySelector('input[name="has_drain"]').checked = true;
+      document.querySelector('input[name="bracket"]').checked = !!formData.bracket;
+      document.querySelector('input[name="has_drain"]').checked = !!formData.has_drain;
       globalReducerType = formData.reducerType || '';
       
       document.getElementById('nodeTypesContainer').innerHTML = '';
@@ -3284,6 +3304,7 @@ const gaugeTooltipData = {
   document.getElementById('btnReset').addEventListener('click', function() {
     if (confirm('Очистить все поля?')) {
       // 1. САМОЕ ГЛАВНОЕ: Очищаем URL от сохраненного состояния
+      clearTimeout(saveTimeout); // отменяем отложенное автосохранение, иначе оно вернёт стёртые данные
       try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.replace('#'); }
       
       // 2. Очищаем все текстовые поля и селекты
@@ -3296,6 +3317,7 @@ const gaugeTooltipData = {
       for (const key in nodeTypesData) delete nodeTypesData[key];
       nodeTypeCounter = 0;
       globalReducerType = '';
+      clearPersonalDraft();
       document.getElementById('nodeTypesContainer').innerHTML = '';
       
       // 4. Сбрасываем ошибки, контакты и создаем первый пустой узел
@@ -3583,12 +3605,10 @@ window.downloadRevitLibrary = async function() {
       // Нет интернета: Excel скрыт, показываем PDF как запасной вариант
       if (excelWrapper) excelWrapper.style.display = 'none';
       if (pdfWrapper) pdfWrapper.style.display = 'inline-block';
-      console.log('⚠️ ExcelJS не загружен — активирован режим PDF');
     } else {
       // Интернет есть: виден только Excel
       if (excelWrapper) excelWrapper.style.display = 'inline-block';
       if (pdfWrapper) pdfWrapper.style.display = 'none';
-      console.log('✅ ExcelJS загружен');
     }
   });
   </script>
@@ -3863,7 +3883,7 @@ window.downloadDrawingsLibrary = async function() {
       <p class="modal-note">7.4. Действующая Политика конфиденциальности размещена на сайте: https://www.elitacompany.ru/.</p>
       <p class="modal-note">7.5. Настоящая Политика конфиденциальности является неотъемлемой частью соглашения об использовании сайта и обработке персональных данных, размещённых на сайте: https://www.elitacompany.ru/.</p>
     <div class="modal-actions">
-      <button type="button" class="btn-mini" id="okConsentModal">Понятно</button>
+      <button type="button" class="btn-mini" id="okPolicyModal">Понятно</button>
     </div>
         </div>
   </div>

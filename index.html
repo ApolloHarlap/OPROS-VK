@@ -3486,18 +3486,16 @@ const gaugeTooltipData = {
     document.querySelectorAll('.node-type-block').forEach(b => { const v = b.querySelector('[id^="reducerTypeValue_"]'); if (v) v.textContent = tLabel; });
   }
 
-  // Пользователь сам трогал галочку дренажа — авто-правило её больше не перетирает
-  let drainManuallySet = false;
-
   // Старт
   loadStateFromUrl();
   if (nodeTypeCounter === 0) addNodeType();
   clearErrors(); // Предохранитель от назойливых ошибок
   refreshInsertLength(false);
+  syncDrainWithDirection(); // состояние из ссылки/файла тоже подчиняется правилу дренажа
 
   // === Автодренаж: отводы вверх → ставим галку «Добавить дренажный кран» ===
+  // Дренаж жёстко связан с направлением отводов: ручной выбор пользователя не сохраняется
   function syncDrainWithDirection() {
-    if (drainManuallySet) return;
     const dir = document.querySelector('input[name="outlet_direction"]:checked')?.value;
     const drainCb = document.querySelector('input[name="has_drain"]');
     if (!drainCb) return;
@@ -3511,7 +3509,6 @@ const gaugeTooltipData = {
   // === Дренаж + направление отводов: перерисовываем схемы и маркировку всех узлов ===
   document.addEventListener('change', function(e) {
     const n = e.target && e.target.name;
-    if (n === 'has_drain') drainManuallySet = true;
     if (n === 'outlet_direction') syncDrainWithDirection();
     if (n === 'has_drain' || n === 'outlet_direction') {
       Object.keys(nodeTypesData).forEach(tid => {
